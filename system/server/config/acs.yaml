@@ -1,0 +1,68 @@
+acs:
+  - ac_id: EAST_AC_1
+    area_code: EAST
+    name: 东区空调 1
+    enabled: true
+    controller:
+      type: mijia_cloud
+      did: "1234567890123456789"
+      model: "xiaomi.aircondition.xxx"
+      mapping:
+        power:
+          kind: property
+          siid: 2
+          piid: 1
+          on_value: true
+          off_value: false
+        mode:
+          kind: property
+          siid: 2
+          piid: 2
+          values:
+            auto: 1
+            cool: 2
+            heat: 3
+            dry: 4
+            fan_only: 5
+        temperature:
+          kind: property
+          siid: 2
+          piid: 3
+        fan_mode:
+          kind: property
+          siid: 3
+          piid: 1
+          values:
+            auto: 1
+            low: 2
+            medium: 3
+            high: 4
+        swing_mode:
+          kind: property
+          siid: 3
+          piid: 2
+          values:
+            "off": 0
+            vertical: 1
+            horizontal: 2
+            both: 3
+        current_temperature:
+          kind: property
+          siid: 4
+          piid: 1
+
+  - ac_id: VIP1_AC_1
+    area_code: VIP1
+    name: VIP1 空调
+    enabled: true
+    controller:
+      type: mijia_cloud
+      did: "9876543210987654321"
+      model: "xiaomi.aircondition.xxx"
+      mapping:
+        power:
+          kind: property
+          siid: 2
+          piid: 1
+          on_value: true
+          off_value: false

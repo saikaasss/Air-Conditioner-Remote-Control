@@ -1,0 +1,23 @@
+server:
+  host: 0.0.0.0
+  port: 8080
+  admin_token: ""
+
+mijia:
+  auth_path: data/mijia/auth.json
+  spec_cache_dir: data/mijia/spec_cache
+  poll_interval_seconds: 30
+
+prober:
+  # multi: online when ping or any TCP port succeeds
+  # ping: ICMP only
+  # tcp: TCP ports only
+  method: multi
+  interval_seconds: 15
+  timeout_ms: 1000
+  concurrency: 32
+  offline_grace_seconds: 60
+  enable_ping: true
+  tcp_ports:
+    - 445
+    - 135

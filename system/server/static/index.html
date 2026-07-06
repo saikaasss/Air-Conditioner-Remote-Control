@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>网吧空调控制中心</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #09111d;
+      --panel: #121b2d;
+      --panel-2: #18243b;
+      --border: #22314d;
+      --text: #e8eefc;
+      --muted: #91a0bd;
+      --green: #2ecc71;
+      --red: #ff6b6b;
+      --blue: #63a4ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", sans-serif;
+      background: linear-gradient(180deg, #09111d 0%, #0f1728 100%);
+      color: var(--text);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 17, 29, 0.92);
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(12px);
+      z-index: 5;
+    }
+    .title { font-size: 20px; font-weight: 700; }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.online { background: var(--green); }
+    .dot.offline { background: var(--red); }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .tab.active {
+      color: var(--text);
+      background: rgba(99, 164, 255, 0.15);
+      border-color: rgba(99, 164, 255, 0.35);
+    }
+    .wrap { padding: 24px; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .metric, .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .metric h3, .panel h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .metric .value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .zones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .zone-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      width: 280px;
+      flex: 0 0 auto;
+    }
+    .zone-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .zone-name { font-size: 15px; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.green { color: #b9f5cf; background: rgba(46, 204, 113, 0.15); }
+    .badge.red { color: #ffd4d4; background: rgba(255, 107, 107, 0.14); }
+    .ac-state-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      flex: none;
+      box-shadow: 0 0 8px rgba(0,0,0,0.4) inset;
+    }
+    .ac-state-dot.on { background: var(--green); box-shadow: 0 0 10px rgba(46, 204, 113, 0.55); }
+    .ac-state-dot.off { background: var(--red); box-shadow: 0 0 8px rgba(255, 107, 107, 0.45); }
+    .zone-stats {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .zone-stats .stat { color: var(--muted); }
+    .zone-stats .stat b { color: var(--text); font-size: 14px; }
+    .zone-toggle-row {
+      display: flex; gap: 6px; margin-bottom: 10px;
+    }
+    button.toggle-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      padding: 7px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: #1b2740;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    button.toggle-btn.on {
+      color: #b9f5cf;
+      background: rgba(46, 204, 113, 0.18);
+      border-color: rgba(46, 204, 113, 0.45);
+    }
+    button.toggle-btn.off {
+      color: #ffd4d4;
+      background: rgba(255, 107, 107, 0.18);
+      border-color: rgba(255, 107, 107, 0.4);
+    }
+    button.power-btn {
+      flex: 0 0 auto;
+      width: 38px;
+      padding: 7px 0;
+      font-size: 11px;
+    }
+    .zone-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .zone-controls label { color: var(--muted); font-size: 11px; }
+    .zone-controls select, .zone-controls input {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+    .zone-controls .ctrl { display: flex; flex-direction: column; gap: 3px; }
+    button.action {
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: #1b2740;
+      padding: 9px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button.action.primary { background: rgba(99, 164, 255, 0.18); border-color: rgba(99, 164, 255, 0.45); }
+    button.action.danger { background: rgba(255, 107, 107, 0.15); border-color: rgba(255, 107, 107, 0.35); }
+    .two-col {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .logs {
+      max-height: 460px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .log {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .log .ts { color: var(--muted); display: block; margin-bottom: 4px; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .code { font-family: Consolas, monospace; font-size: 12px; }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 14px;
+    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-row .key { color: var(--muted); }
+    .qr-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .qr-box {
+      background: #fff;
+      padding: 12px;
+      border-radius: 12px;
+      min-width: 232px;
+      min-height: 232px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+    }
+    .qr-status {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .qr-status.success { color: var(--green); }
+    .qr-status.error { color: var(--red); }
+    @media (max-width: 720px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+    .collapsible {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .collapsible-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      cursor: pointer;
+      user-select: none;
+      gap: 12px;
+    }
+    .collapsible-head:hover { background: rgba(99, 164, 255, 0.06); }
+    .collapsible-head h3 { margin: 0; font-size: 15px; }
+    .collapsible-head .left { display: flex; align-items: center; gap: 10px; }
+    .collapsible-head .chevron {
+      font-size: 12px;
+      color: var(--muted);
+      transition: transform 0.18s;
+    }
+    .collapsible-head.open .chevron { transform: rotate(90deg); }
+    .collapsible-body {
+      padding: 0 18px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .collapsible-body .toolbar { padding-top: 14px; }
+    .section-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .section-actions .count {
+      color: var(--muted);
+      font-size: 12px;
+      margin-right: 6px;
+    }
+    .modal-mask {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: min(720px, 92vw);
+      max-height: 86vh;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .modal-body {
+      padding: 16px 20px;
+      overflow: auto;
+    }
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .device-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      background: var(--panel-2);
+    }
+    .device-row:hover { border-color: rgba(99, 164, 255, 0.45); }
+    .device-row.selected { border-color: var(--blue); background: rgba(99, 164, 255, 0.12); }
+    .device-row.disabled { opacity: 0.55; cursor: not-allowed; }
+    .device-meta { font-size: 12px; color: var(--muted); }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 10px 14px;
+      align-items: center;
+      margin-top: 14px;
+    }
+    .form-grid label { color: var(--muted); font-size: 13px; }
+    .form-grid input, .form-grid select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .mapping-preview {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    .warn-banner {
+      background: rgba(255, 107, 107, 0.12);
+      border: 1px solid rgba(255, 107, 107, 0.35);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    @media (max-width: 980px) {
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* 2026 operations console refresh */
+    :root {
+      --bg: #f5f7f2;
+      --bg-soft: #eef3ec;
+      --panel: #ffffff;
+      --panel-2: #f7faf6;
+      --border: #d9e1d6;
+      --border-strong: #b7c7b5;
+      --text: #15201d;
+      --muted: #65726e;
+      --green: #168a5a;
+      --red: #c94c3f;
+      --blue: #2f6f9f;
+      --amber: #d9862d;
+      --shadow: 0 14px 34px rgba(33, 47, 42, 0.08);
+      --shadow-soft: 0 8px 20px rgba(33, 47, 42, 0.06);
+      --radius: 8px;
+    }
+    html { background: var(--bg); }
+    body {
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      background:
+        linear-gradient(90deg, rgba(22, 138, 90, 0.05) 0 1px, transparent 1px 72px),
+        linear-gradient(180deg, rgba(47, 111, 159, 0.04) 0 1px, transparent 1px 72px),
+        linear-gradient(180deg, #fbfcf8 0%, var(--bg) 42%, #eef3ec 100%);
+      background-size: 72px 72px, 72px 72px, auto;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      letter-spacing: 0;
+    }
+    button, input, select {
+      font: inherit;
+      letter-spacing: 0;
+    }
+    button {
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(33, 47, 42, 0.08);
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      box-shadow: none;
+    }
+    .topbar {
+      min-height: 76px;
+      padding: 14px 24px;
+      border-bottom: 1px solid rgba(183, 199, 181, 0.78);
+      background: rgba(251, 252, 248, 0.9);
+      box-shadow: 0 10px 30px rgba(33, 47, 42, 0.07);
+    }
+    .title {
+      font-size: 21px;
+      font-weight: 800;
+      color: #0f1b18;
+    }
+    .status {
+      margin-top: 4px;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      box-shadow: 0 0 0 4px rgba(22, 138, 90, 0.1);
+    }
+    .dot.offline {
+      box-shadow: 0 0 0 4px rgba(201, 76, 63, 0.1);
+    }
+    .tabs {
+      padding: 4px;
+      gap: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #eef3ec;
+    }
+    .tab {
+      min-width: 84px;
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 14px;
+      color: #52605b;
+      font-size: 13px;
+      font-weight: 700;
+      background: transparent;
+    }
+    .tab.active {
+      color: #0f1b18;
+      background: #ffffff;
+      box-shadow: 0 5px 14px rgba(33, 47, 42, 0.08);
+    }
+    .wrap {
+      width: min(1480px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 22px 0 32px;
+    }
+    .summary {
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .metric,
+    .panel,
+    .zone-card,
+    .collapsible,
+    .modal,
+    .qr-card,
+    .device-row,
+    .mapping-preview,
+    .warn-banner,
+    .log {
+      border-radius: var(--radius);
+    }
+    .metric,
+    .panel,
+    .zone-card,
+    .collapsible {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-soft);
+    }
+    .metric {
+      position: relative;
+      overflow: hidden;
+      min-height: 106px;
+      padding: 18px 18px 16px;
+    }
+    .metric::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 4px;
+      background: linear-gradient(90deg, var(--green), var(--amber), var(--blue));
+      opacity: 0.82;
+    }
+    .metric h3,
+    .panel h3 {
+      margin-bottom: 12px;
+      color: #6a7772;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .metric .value {
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 850;
+      color: #111c19;
+    }
+    .zones {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .zone-card {
+      width: 360px;
+      flex: 0 0 360px;
+      padding: 16px;
+    }
+    .zone-head {
+      align-items: flex-start;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .zone-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #101b18;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .code {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      letter-spacing: 0;
+    }
+    .badge {
+      min-height: 24px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .badge.green {
+      color: #0f6f47;
+      background: rgba(22, 138, 90, 0.12);
+      border: 1px solid rgba(22, 138, 90, 0.22);
+    }
+    .badge.red {
+      color: #a83b31;
+      background: rgba(201, 76, 63, 0.12);
+      border: 1px solid rgba(201, 76, 63, 0.22);
+    }
+    .ac-state-dot {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(33, 47, 42, 0.15);
+    }
+    .ac-state-dot.on {
+      background: var(--green);
+      box-shadow: 0 0 0 1px rgba(22, 138, 90, 0.28), 0 0 0 7px rgba(22, 138, 90, 0.11);
+    }
+    .ac-state-dot.off {
+      background: var(--red);
+      box-shadow: 0 0 0 1px rgba(201, 76, 63, 0.25), 0 0 0 7px rgba(201, 76, 63, 0.1);
+    }
+    .zone-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .zone-stats .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 54px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .zone-stats .stat b {
+      color: #111c19;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+    .zone-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button.toggle-btn,
+    button.action {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f8faf7;
+      color: #1a2824;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: none;
+    }
+    button.toggle-btn {
+      min-height: 36px;
+      padding: 8px 10px;
+    }
+    button.toggle-btn.on {
+      color: #0f6f47;
+      background: rgba(22, 138, 90, 0.12);
+      border-color: rgba(22, 138, 90, 0.28);
+    }
+    button.toggle-btn.off {
+      color: #a83b31;
+      background: rgba(201, 76, 63, 0.1);
+      border-color: rgba(201, 76, 63, 0.24);
+    }
+    button.power-btn {
+      width: 48px;
+      font-size: 11px;
+    }
+    .zone-controls {
+      gap: 10px;
+    }
+    .zone-controls label,
+    .form-grid label {
+      color: #596762;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .zone-controls select,
+    .zone-controls input,
+    .form-grid input,
+    .form-grid select {
+      min-height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      color: #16221f;
+      font-size: 13px;
+      outline: none;
+    }
+    .zone-controls select:focus,
+    .zone-controls input:focus,
+    .form-grid input:focus,
+    .form-grid select:focus {
+      border-color: rgba(47, 111, 159, 0.58);
+      box-shadow: 0 0 0 3px rgba(47, 111, 159, 0.12);
+    }
+    input[type="range"] {
+      accent-color: var(--green);
+    }
+    button.action {
+      min-height: 36px;
+      padding: 8px 13px;
+      background: #ffffff;
+    }
+    button.action.primary {
+      color: #ffffff;
+      background: #216f60;
+      border-color: #216f60;
+    }
+    button.action.danger {
+      color: #a83b31;
+      background: rgba(201, 76, 63, 0.1);
+      border-color: rgba(201, 76, 63, 0.24);
+    }
+    .two-col {
+      grid-template-columns: minmax(0, 2.2fr) minmax(320px, 0.8fr);
+      gap: 14px;
+    }
+    table {
+      width: 100%;
+      min-width: 720px;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+    th {
+      padding: 10px;
+      color: #64716d;
+      font-size: 11px;
+      font-weight: 850;
+      text-transform: uppercase;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #e8eee5;
+      color: #1b2824;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+      vertical-align: top;
+    }
+    th:last-child,
+    td:last-child {
+      width: 128px;
+      white-space: nowrap;
+    }
+    tr:hover td {
+      background: #fbfcf8;
+    }
+    .logs {
+      max-height: 520px;
+      gap: 7px;
+      padding-right: 4px;
+    }
+    .log {
+      background: #fbfcf8;
+      border: 1px solid #e4ebe1;
+      color: #1d2925;
+      font-size: 12px;
+    }
+    .log .ts {
+      color: #72807b;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .toolbar {
+      min-height: 40px;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+    .settings-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 0.72fr);
+      gap: 14px;
+    }
+    .kv-row {
+      gap: 12px;
+      align-items: flex-start;
+      border-bottom: 1px dashed #dfe7dc;
+      color: #1b2824;
+    }
+    .kv-row .key {
+      flex: 0 0 auto;
+      color: #64716d;
+      font-weight: 750;
+    }
+    .kv-row span:last-child {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+      text-align: right;
+    }
+    .kv-row span.badge {
+      flex: 0 0 auto;
+    }
+    .qr-card {
+      background: #fbfcf8;
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    .qr-box {
+      border: 1px solid #e4ebe1;
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 1px rgba(33, 47, 42, 0.04);
+    }
+    .qr-status {
+      color: #64716d;
+      font-weight: 700;
+    }
+    .qr-status.success { color: var(--green); }
+    .qr-status.error { color: var(--red); }
+    .collapsible {
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .collapsible-head {
+      min-height: 58px;
+      padding: 14px 16px;
+      background: linear-gradient(180deg, #ffffff, #fbfcf8);
+    }
+    .collapsible-head:hover {
+      background: #f7faf6;
+    }
+    .collapsible-head h3 {
+      color: #111c19;
+      font-size: 15px;
+      font-weight: 850;
+    }
+    .collapsible-head .chevron {
+      color: #7b8984;
+      font-size: 11px;
+    }
+    .collapsible-body {
+      padding: 0 16px 16px;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+      overflow-x: auto;
+    }
+    .section-actions {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .section-actions .count {
+      color: #6b7874;
+      font-weight: 750;
+    }
+    .modal-mask {
+      background: rgba(15, 27, 24, 0.45);
+      backdrop-filter: blur(4px);
+    }
+    .modal {
+      border: 1px solid rgba(183, 199, 181, 0.9);
+      background: #ffffff;
+      box-shadow: 0 28px 70px rgba(20, 33, 29, 0.24);
+    }
+    .modal-head,
+    .modal-foot {
+      background: #fbfcf8;
+      border-color: var(--border);
+    }
+    .modal-head h3 {
+      color: #111c19;
+      font-size: 16px;
+      font-weight: 850;
+    }
+    .device-row {
+      border-color: var(--border);
+      background: #fbfcf8;
+    }
+    .device-row:hover {
+      border-color: rgba(47, 111, 159, 0.44);
+      background: #f6f9f5;
+    }
+    .device-row.selected {
+      border-color: var(--blue);
+      background: rgba(47, 111, 159, 0.1);
+    }
+    .device-meta {
+      color: #687772;
+      font-size: 12px;
+    }
+    .form-grid {
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 11px 14px;
+    }
+    .mapping-preview {
+      background: #0f1b18;
+      border-color: #21332e;
+      color: #dce8df;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .warn-banner {
+      background: rgba(217, 134, 45, 0.11);
+      border: 1px solid rgba(217, 134, 45, 0.3);
+      color: #7b4b16;
+      font-weight: 700;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    ::selection {
+      color: #ffffff;
+      background: #216f60;
+    }
+    @media (max-width: 980px) {
+      .topbar {
+        align-items: stretch;
+        padding: 14px 16px;
+      }
+      .tabs {
+        width: 100%;
+      }
+      .tab {
+        flex: 1;
+      }
+      .wrap {
+        width: min(100vw - 24px, 760px);
+        padding-top: 16px;
+      }
+      .summary {
+        grid-template-columns: 1fr;
+      }
+      .settings-grid,
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .zones {
+        display: block;
+      }
+      .zone-card {
+        width: 100%;
+        flex-basis: auto;
+        margin-bottom: 14px;
+      }
+      .zone-toggle-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      button.power-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+      .toolbar,
+      .collapsible-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .section-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      th, td {
+        padding: 9px 8px;
+      }
+      .modal {
+        width: min(94vw, 720px);
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div>
+      <div class="title">网吧空调控制中心</div>
+      <div class="status">
+        <span class="dot" :class="connected ? 'online' : 'offline'"></span>
+        <span>{{ connected ? '服务端已连接' : '服务端断开' }}</span>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab" :class="{ active: tab === 'dashboard' }" @click="tab = 'dashboard'">总览</button>
+      <button class="tab" :class="{ active: tab === 'settings' }" @click="onSettingsTab">系统设置</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="summary">
+      <div class="metric">
+        <h3>在线电脑数量 / 总电脑数量</h3>
+        <div class="value">{{ summary.online_pcs }} / {{ summary.total_pcs }}</div>
+      </div>
+      <div class="metric">
+        <h3>运行区域 / 区域总数</h3>
+        <div class="value">{{ summary.active_zones }} / {{ zones.length }}</div>
+      </div>
+      <div class="metric">
+        <h3>运行空调 / 空调总数</h3>
+        <div class="value">{{ runningAcCount }} / {{ acs.length }}</div>
+      </div>
+    </div>
+
+    <template v-if="tab === 'dashboard'">
+      <div class="zones">
+        <div class="zone-card" v-for="zone in zones" :key="zone.area_code">
+          <div class="zone-head">
+            <div>
+              <div class="zone-name">{{ zone.area_name }}</div>
+              <div class="muted code">{{ zone.area_code }}</div>
+            </div>
+            <div :class="['ac-state-dot', zone.ac_on ? 'on' : 'off']" :title="zone.ac_on ? '空调 ON' : '空调 OFF'"></div>
+          </div>
+          <div class="zone-stats">
+            <div class="stat">在线电脑 <b>{{ zone.online_count }}/{{ zoneTotalPcs(zone.area_code) }}</b></div>
+            <div class="stat">倒计时 <b>{{ formatTimer(zone.timer_remaining) }}</b></div>
+          </div>
+          <div class="zone-toggle-row">
+            <button
+              class="toggle-btn"
+              :class="zone.auto_control ? 'on' : 'off'"
+              @click="toggleAutoControl(zone)"
+              title="点击切换自动控制（与手动控制互斥）"
+            >自动控制</button>
+            <button
+              class="toggle-btn"
+              :class="zone.manual_override ? 'on' : 'off'"
+              @click="toggleManualOverride(zone)"
+              title="点击切换手动控制（与自动控制互斥）"
+            >手动控制</button>
+            <button
+              v-if="zone.manual_override"
+              class="toggle-btn power-btn"
+              :class="zone.ac_on ? 'on' : 'off'"
+              @click="toggleAcPower(zone)"
+              :title="zone.ac_on ? '点击关闭空调' : '点击开启空调'"
+            >{{ zone.ac_on ? 'ON' : 'OFF' }}</button>
+          </div>
+          <div class="zone-controls">
+            <div class="ctrl">
+              <label>模式</label>
+              <select :value="zoneSettings(zone.area_code).default_hvac_mode" @change="applyZoneSetting(zone.area_code, 'mode', $event.target.value)">
+                <option value="cool">cool 制冷</option>
+                <option value="heat">heat 制热</option>
+                <option value="auto">auto 自动</option>
+                <option value="dry">dry 除湿</option>
+                <option value="fan_only">fan_only 送风</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label>风速</label>
+              <select :value="zoneSettings(zone.area_code).default_fan_mode" @change="applyZoneSetting(zone.area_code, 'fan_mode', $event.target.value)">
+                <option value="auto">auto 自动</option>
+                <option value="low">low 低</option>
+                <option value="medium">medium 中</option>
+                <option value="high">high 高</option>
+              </select>
+            </div>
+            <div class="ctrl" style="grid-column: 1 / -1;">
+              <label>温度 ({{ zoneSettings(zone.area_code).default_temperature }}℃)</label>
+              <input
+                type="range" min="16" max="30" step="1"
+                :value="zoneSettings(zone.area_code).default_temperature"
+                @change="applyZoneSetting(zone.area_code, 'temperature', Number($event.target.value))"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+
+    <template v-if="tab === 'settings'">
+      <!-- 米家账号 -->
+      <div class="collapsible">
+        <div class="collapsible-head" :class="{ open: sections.mijia }" @click="sections.mijia = !sections.mijia">
+          <div class="left">
+            <span class="chevron">▶</span>
+            <h3>米家账号</h3>
+            <span class="badge" :class="mijia.status.logged_in ? 'green' : 'red'">
+              {{ mijia.status.logged_in ? '已登录' : '未登录' }}
+            </span>
+          </div>
+          <div class="section-actions" @click.stop>
+            <button class="action" @click="loadMijiaStatus()">刷新</button>
+          </div>
+        </div>
+        <div class="collapsible-body" v-show="sections.mijia">
+          <div class="settings-grid">
+            <div class="panel" style="border: none; padding: 0;">
+              <div class="kv-row">
+                <span class="key">登录状态</span>
+                <span class="badge" :class="mijia.status.logged_in ? 'green' : 'red'">
+                  {{ mijia.status.logged_in ? '已登录' : '未登录' }}
+                </span>
+              </div>
+              <div class="kv-row"><span class="key">用户 ID</span><span class="code">{{ mijia.status.user_id || '-' }}</span></div>
+              <div class="kv-row"><span class="key">登录态保存时间</span><span>{{ mijia.status.save_time || '-' }}</span></div>
+              <div class="actions" style="margin-top: 14px;">
+                <button class="action primary" @click="startMijiaLogin()" :disabled="mijia.session.status === 'waiting'">
+                  {{ mijia.status.logged_in ? '重新登录' : '扫码登录' }}
+                </button>
+                <button class="action danger" @click="logoutMijia()" :disabled="!mijia.status.logged_in">退出登录</button>
+              </div>
+            </div>
+            <div class="qr-card">
+              <div class="qr-box" ref="qrBox">
+                <span v-if="!mijia.session.login_url" style="color: #888; font-size: 13px;">点击左侧"扫码登录"按钮</span>
+              </div>
+              <div class="qr-status" :class="mijiaStatusClass">{{ mijiaStatusText }}</div>
+              <div v-if="mijia.session.status === 'waiting'" class="muted" style="font-size: 12px;">
+                二维码 120 秒内有效
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 区域配置 -->
+      <div class="collapsible">
+        <div class="collapsible-head" :class="{ open: sections.zones }" @click="sections.zones = !sections.zones">
+          <div class="left">
+            <span class="chevron">▶</span>
+            <h3>区域配置</h3>
+            <span class="count muted">{{ configZones.length }} 个</span>
+          </div>
+          <div class="section-actions" @click.stop>
+            <button class="action primary" @click="openZoneEdit(null)">新增区域</button>
+            <button class="action" @click="loadConfig()">刷新</button>
+          </div>
+        </div>
+        <div class="collapsible-body" v-show="sections.zones">
+          <table>
+            <thead>
+              <tr>
+                <th>区域</th><th>代码</th><th>默认模式</th><th>默认温度</th>
+                <th>默认风速</th><th>延时关机</th><th>自动控制</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="zone in configZones" :key="zone.area_code">
+                <td>{{ zone.area_name }}</td>
+                <td class="code">{{ zone.area_code }}</td>
+                <td>{{ zone.default_hvac_mode }}</td>
+                <td>{{ zone.default_temperature }}</td>
+                <td>{{ zone.default_fan_mode }}</td>
+                <td>{{ zone.shutdown_delay_seconds }}s</td>
+                <td>{{ zone.auto_control_enabled ? '开启' : '关闭' }}</td>
+                <td>
+                  <button class="action" @click="openZoneEdit(zone)">编辑</button>
+                  <button class="action danger" @click="deleteZone(zone)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 空调设备 -->
+      <div class="collapsible">
+        <div class="collapsible-head" :class="{ open: sections.acs }" @click="sections.acs = !sections.acs">
+          <div class="left">
+            <span class="chevron">▶</span>
+            <h3>空调设备</h3>
+            <span class="count muted">{{ configACs.length }} 台</span>
+          </div>
+          <div class="section-actions" @click.stop>
+            <button class="action primary" @click="openAddAcDialog()">从米家添加</button>
+            <button class="action" @click="openAcEdit(null)">手动新增</button>
+            <button class="action" @click="loadConfig()">刷新</button>
+          </div>
+        </div>
+        <div class="collapsible-body" v-show="sections.acs">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>名称</th><th>区域</th><th>控制方式</th>
+                <th>DID</th><th>启用</th><th>云状态</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="ac in acRows" :key="ac.ac_id">
+                <td class="code">{{ ac.ac_id }}</td>
+                <td>{{ ac.name }}</td>
+                <td>{{ ac.area_name }}</td>
+                <td>{{ ac.controller.type }}</td>
+                <td class="code">{{ ac.controller.did || '-' }}</td>
+                <td>{{ ac.enabled ? '是' : '否' }}</td>
+                <td>{{ ac.provider_state || '-' }}</td>
+                <td>
+                  <button class="action" @click="openAcEdit(ac)">编辑</button>
+                  <button class="action danger" @click="deleteAc(ac)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 电脑列表 -->
+      <div class="collapsible">
+        <div class="collapsible-head" :class="{ open: sections.pcs }" @click="sections.pcs = !sections.pcs">
+          <div class="left">
+            <span class="chevron">▶</span>
+            <h3>电脑列表</h3>
+            <span class="count muted">{{ configPCs.length }} 台</span>
+          </div>
+          <div class="section-actions" @click.stop>
+            <button class="action primary" @click="openPcEdit(null)">新增电脑</button>
+            <button class="action" @click="loadConfig()">刷新</button>
+          </div>
+        </div>
+        <div class="collapsible-body" v-show="sections.pcs">
+          <table>
+            <thead>
+              <tr>
+                <th>PC ID</th><th>主机名</th><th>机位</th><th>区域</th>
+                <th>IP</th><th>在线</th><th>启用</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="pc in pcRows" :key="pc.pc_id">
+                <td class="code">{{ pc.pc_id }}</td>
+                <td>{{ pc.hostname || '-' }}</td>
+                <td>{{ pc.seat_no }}</td>
+                <td>{{ pc.area_name }}</td>
+                <td class="code">{{ pc.ip || '-' }}</td>
+                <td>{{ pc.online ? '在线' : '离线' }}</td>
+                <td>{{ pc.enabled ? '是' : '否' }}</td>
+                <td>
+                  <button class="action" @click="openPcEdit(pc)">编辑</button>
+                  <button class="action danger" @click="deletePc(pc)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <div class="modal-mask" v-if="entityEdit.show" @click.self="closeEntityEdit()">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>{{ entityEdit.title }}</h3>
+          <button class="action" @click="closeEntityEdit()">关闭</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-grid" style="grid-template-columns: 130px 1fr;">
+            <template v-for="f in entityEdit.fields" :key="f.key">
+              <label>{{ f.label }}</label>
+              <select v-if="f.type === 'select'" v-model="entityEdit.form[f.key]">
+                <option v-for="opt in f.options" :key="String(opt.value)" :value="opt.value">{{ opt.label }}</option>
+              </select>
+              <input
+                v-else
+                :type="f.type === 'number' ? 'number' : 'text'"
+                :step="f.step"
+                :placeholder="f.placeholder || ''"
+                :disabled="f.readonly"
+                v-model="entityEdit.form[f.key]"
+              />
+            </template>
+          </div>
+          <div v-if="entityEdit.error" class="warn-banner">{{ entityEdit.error }}</div>
+        </div>
+        <div class="modal-foot">
+          <button class="action" @click="closeEntityEdit()">取消</button>
+          <button class="action primary" :disabled="entityEdit.saving" @click="submitEntityEdit()">
+            {{ entityEdit.saving ? '保存中…' : '保存' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" v-if="addAc.show" @click.self="closeAddAcDialog()">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>从米家添加空调</h3>
+          <button class="action" @click="closeAddAcDialog()">关闭</button>
+        </div>
+        <div class="modal-body">
+          <template v-if="addAc.step === 'list'">
+            <div class="muted" style="margin-bottom: 10px;">
+              已检测到 {{ addAc.devices.length }} 台米家设备，灰色为已绑定的设备。
+            </div>
+            <div v-if="addAc.loading" class="muted">加载中…</div>
+            <div v-else>
+              <div
+                v-for="d in addAc.devices"
+                :key="d.did"
+                class="device-row"
+                :class="{ selected: addAc.selectedDid === d.did, disabled: d.in_use }"
+                @click="!d.in_use && (addAc.selectedDid = d.did)"
+              >
+                <div>
+                  <div style="font-weight: 600;">{{ d.name || '(未命名)' }} <span class="muted" style="margin-left: 6px;">{{ d.online ? '在线' : '离线' }}</span></div>
+                  <div class="device-meta">{{ d.model }} · DID {{ d.did }}<span v-if="d.localip"> · {{ d.localip }}</span><span v-if="d.in_use"> · 已添加</span></div>
+                </div>
+                <div v-if="addAc.selectedDid === d.did" class="badge green">已选</div>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="addAc.step === 'configure'">
+            <div class="muted" style="margin-bottom: 6px;">
+              选中: <b>{{ selectedDevice?.name }}</b> ({{ selectedDevice?.model }})
+            </div>
+            <div class="form-grid">
+              <label>空调编号</label>
+              <input v-model="addAc.form.ac_id" placeholder="例如 AC_01" />
+              <label>显示名称</label>
+              <input v-model="addAc.form.name" />
+              <label>所属区域</label>
+              <select v-model="addAc.form.area_code">
+                <option v-for="z in configZones" :key="z.area_code" :value="z.area_code">
+                  {{ z.area_name }} ({{ z.area_code }})
+                </option>
+              </select>
+              <label>启用</label>
+              <select v-model="addAc.form.enabled">
+                <option :value="true">是</option>
+                <option :value="false">否</option>
+              </select>
+            </div>
+            <div v-if="addAc.warnings.length" class="warn-banner">
+              <div v-for="(w, i) in addAc.warnings" :key="i">⚠️ {{ w }}</div>
+            </div>
+            <div style="margin-top: 14px;">
+              <div class="muted" style="margin-bottom: 6px;">推荐 mapping (基于米家 spec)</div>
+              <div class="mapping-preview">{{ JSON.stringify(addAc.mapping, null, 2) }}</div>
+            </div>
+          </template>
+        </div>
+        <div class="modal-foot">
+          <button v-if="addAc.step === 'configure'" class="action" @click="addAc.step = 'list'">← 返回</button>
+          <button
+            v-if="addAc.step === 'list'"
+            class="action primary"
+            :disabled="!addAc.selectedDid"
+            @click="prepareAcConfig()"
+          >下一步</button>
+          <button
+            v-if="addAc.step === 'configure'"
+            class="action primary"
+            :disabled="addAc.saving || !addAc.form.ac_id || !addAc.form.area_code"
+            @click="saveNewAc()"
+          >{{ addAc.saving ? '保存中…' : '确认添加' }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, onMounted, onUnmounted } = Vue;
+
+createApp({
+  setup() {
+    const tab = ref('dashboard');
+    const connected = ref(false);
+    const summary = ref({ total_pcs: 0, online_pcs: 0, active_zones: 0 });
+    const zones = ref([]);
+    const pcs = ref([]);
+    const acs = ref([]);
+    const logs = ref([]);
+    const configZones = ref([]);
+    const configACs = ref([]);
+    const configPCs = ref([]);
+    const qrBox = ref(null);
+    const mijia = reactive({
+      status: { logged_in: false, user_id: null, save_time: null, auth_file: '', message: '' },
+      session: { status: 'idle', message: '', login_url: '', token: null },
+    });
+    const addAc = reactive({
+      show: false,
+      step: 'list',
+      loading: false,
+      saving: false,
+      devices: [],
+      selectedDid: '',
+      mapping: {},
+      warnings: [],
+      form: { ac_id: '', name: '', area_code: '', enabled: true },
+    });
+    const sections = reactive({
+      mijia: true,
+      zones: true,
+      acs: true,
+      pcs: false,
+    });
+    const entityEdit = reactive({
+      show: false,
+      saving: false,
+      title: '',
+      kind: '',  // 'zone' | 'ac' | 'pc'
+      mode: 'create',  // 'create' | 'edit'
+      original: null,
+      fields: [],
+      form: {},
+      error: '',
+    });
+    let ws = null;
+    let timer = null;
+    let mijiaPollTimer = null;
+    let qrInstance = null;
+
+    const zoneNameMap = computed(() => {
+      const map = {};
+      for (const zone of zones.value) map[zone.area_code] = zone.area_name;
+      return map;
+    });
+
+    const acRows = computed(() =>
+      configACs.value.map((ac) => {
+        const live = acs.value.find((item) => item.ac_id === ac.ac_id);
+        return {
+          ...ac,
+          area_name: zoneNameMap.value[ac.area_code] || ac.area_code,
+          provider_state: live ? live.provider_state : '',
+          provider_error: live ? live.provider_error : '',
+        };
+      }),
+    );
+
+    const pcRows = computed(() =>
+      configPCs.value.map((pc) => {
+        const live = pcs.value.find((item) => item.pc_id === pc.pc_id);
+        return {
+          ...pc,
+          area_name: zoneNameMap.value[pc.area_code] || pc.area_code,
+          online: live ? live.online : false,
+          last_event: live ? live.last_event : '',
+        };
+      }),
+    );
+
+    function authHeaders() {
+      const token = localStorage.getItem('admin_token') || '';
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+
+    async function apiFetch(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { ...(options.headers || {}), ...authHeaders() },
+      });
+      if (response.status === 401) {
+        const token = prompt('请输入 admin_token');
+        if (token) {
+          localStorage.setItem('admin_token', token);
+          return apiFetch(url, options);
+        }
+      }
+      return response;
+    }
+
+    async function post(url, params = {}) {
+      const query = new URLSearchParams(params).toString();
+      await apiFetch(`${url}${query ? `?${query}` : ''}`, { method: 'POST' });
+    }
+
+    function formatTimer(value) {
+      if (value === null || value === undefined) return '-';
+      const total = Math.max(0, Number(value) || 0);
+      const minutes = Math.floor(total / 60);
+      const seconds = total % 60;
+      return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+    }
+
+    async function loadConfig() {
+      const [zonesRes, acsRes, pcsRes] = await Promise.all([
+        apiFetch('/api/zones'),
+        apiFetch('/api/acs'),
+        apiFetch('/api/pcs'),
+      ]);
+      configZones.value = await zonesRes.json();
+      configACs.value = await acsRes.json();
+      configPCs.value = await pcsRes.json();
+    }
+
+    function applySnapshot(data) {
+      summary.value = data.summary || summary.value;
+      zones.value = data.zones || [];
+      pcs.value = data.pcs || [];
+      acs.value = data.acs || [];
+      logs.value = data.logs || [];
+    }
+
+    async function refreshState() {
+      const response = await apiFetch('/api/state');
+      if (response.ok) {
+        applySnapshot(await response.json());
+      }
+    }
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const token = localStorage.getItem('admin_token') || '';
+      const query = token ? `?token=${encodeURIComponent(token)}` : '';
+      ws = new WebSocket(`${proto}://${location.host}/ws${query}`);
+      ws.onopen = () => {
+        connected.value = true;
+      };
+      ws.onclose = () => {
+        connected.value = false;
+        setTimeout(connect, 3000);
+      };
+      ws.onerror = () => ws.close();
+      ws.onmessage = (event) => {
+        try {
+          applySnapshot(JSON.parse(event.data));
+        } catch (_) {}
+      };
+    }
+
+    function tickTimers() {
+      for (const zone of zones.value) {
+        if (zone.timer_remaining !== null && zone.timer_remaining > 0) {
+          zone.timer_remaining = Math.max(0, zone.timer_remaining - 1);
+        }
+      }
+    }
+
+    async function setAutoControl(areaCode, enabled) {
+      await post(`/api/zones/${areaCode}/auto_control`, { enabled });
+    }
+
+    async function setManualOverride(areaCode, enabled) {
+      await post(`/api/zones/${areaCode}/manual_override`, { enabled });
+    }
+
+    async function toggleAutoControl(zone) {
+      const next = !zone.auto_control;
+      if (!next && !zone.manual_override) {
+        return;
+      }
+      // turning auto control ON disables manual override (mutually exclusive)
+      if (next && zone.manual_override) {
+        await setManualOverride(zone.area_code, false);
+        zone.manual_override = false;
+      }
+      await setAutoControl(zone.area_code, next);
+      zone.auto_control = next;
+    }
+
+    async function toggleManualOverride(zone) {
+      const next = !zone.manual_override;
+      if (!next && !zone.auto_control) {
+        return;
+      }
+      // turning manual ON disables auto control (mutually exclusive)
+      if (next && zone.auto_control) {
+        await setAutoControl(zone.area_code, false);
+        zone.auto_control = false;
+      }
+      await setManualOverride(zone.area_code, next);
+      zone.manual_override = next;
+    }
+
+    async function toggleAcPower(zone) {
+      const url = zone.ac_on ? `/api/zones/${zone.area_code}/ac/off` : `/api/zones/${zone.area_code}/ac/on`;
+      await apiFetch(url, { method: 'POST' });
+      zone.ac_on = !zone.ac_on;
+    }
+
+    function zoneTotalPcs(areaCode) {
+      return configPCs.value.filter((pc) => pc.area_code === areaCode && pc.enabled).length;
+    }
+
+    function zoneSettings(areaCode) {
+      return configZones.value.find((z) => z.area_code === areaCode) || {
+        default_hvac_mode: 'cool', default_temperature: 26, default_fan_mode: 'auto',
+      };
+    }
+
+    async function applyZoneSetting(areaCode, key, value) {
+      const payload = {};
+      payload[key] = value;
+      const response = await apiFetch(`/api/zones/${areaCode}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        alert(`设置失败: ${await response.text()}`);
+        return;
+      }
+      await loadConfig();
+    }
+
+    const runningAcCount = computed(() =>
+      acs.value.filter((ac) => ac.on === true || ac.provider_state === 'on' || (ac.provider_hvac_action && ac.provider_hvac_action !== 'off')).length,
+    );
+
+    function clearQrBox() {
+      qrInstance = null;
+      if (qrBox.value) qrBox.value.innerHTML = '';
+    }
+
+    function renderQr(text) {
+      if (!qrBox.value) return;
+      qrBox.value.innerHTML = '';
+      qrInstance = new QRCode(qrBox.value, {
+        text,
+        width: 208,
+        height: 208,
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+    }
+
+    async function loadMijiaStatus() {
+      const response = await apiFetch('/api/mijia/status');
+      if (response.ok) {
+        mijia.status = await response.json();
+      }
+    }
+
+    function stopMijiaPoll() {
+      if (mijiaPollTimer) {
+        clearInterval(mijiaPollTimer);
+        mijiaPollTimer = null;
+      }
+    }
+
+    function startMijiaPoll() {
+      stopMijiaPoll();
+      mijiaPollTimer = setInterval(async () => {
+        const response = await apiFetch('/api/mijia/login/poll');
+        if (!response.ok) return;
+        const data = await response.json();
+        mijia.session = {
+          status: data.status || 'idle',
+          message: data.message || '',
+          login_url: data.login_url || mijia.session.login_url,
+          token: data.token || null,
+        };
+        if (data.status === 'success') {
+          stopMijiaPoll();
+          clearQrBox();
+          await loadMijiaStatus();
+        } else if (data.status === 'failed' || data.status === 'expired') {
+          stopMijiaPoll();
+        }
+      }, 1500);
+    }
+
+    async function startMijiaLogin() {
+      clearQrBox();
+      mijia.session = { status: 'waiting', message: '正在请求二维码...', login_url: '', token: null };
+      const response = await apiFetch('/api/mijia/login/start', { method: 'POST' });
+      if (!response.ok) {
+        mijia.session = { status: 'failed', message: `请求失败: HTTP ${response.status}`, login_url: '', token: null };
+        return;
+      }
+      const data = await response.json();
+      mijia.session = {
+        status: data.status || 'idle',
+        message: data.message || '',
+        login_url: data.login_url || '',
+        token: data.token || null,
+      };
+      if (data.status === 'waiting' && data.login_url) {
+        await Vue.nextTick();
+        renderQr(data.login_url);
+        startMijiaPoll();
+      } else if (data.status === 'success') {
+        await loadMijiaStatus();
+      }
+    }
+
+    async function logoutMijia() {
+      if (!confirm('确认退出米家登录？空调将无法控制，直到重新登录。')) return;
+      stopMijiaPoll();
+      clearQrBox();
+      const response = await apiFetch('/api/mijia/logout', { method: 'POST' });
+      if (response.ok) {
+        mijia.session = { status: 'idle', message: '', login_url: '', token: null };
+        await loadMijiaStatus();
+      }
+    }
+
+    async function onSettingsTab() {
+      tab.value = 'settings';
+      await loadMijiaStatus();
+      const response = await apiFetch('/api/mijia/login/poll');
+      if (response.ok) {
+        const data = await response.json();
+        mijia.session = {
+          status: data.status || 'idle',
+          message: data.message || '',
+          login_url: data.login_url || '',
+          token: data.token || null,
+        };
+        if (data.status === 'waiting' && data.login_url) {
+          await Vue.nextTick();
+          renderQr(data.login_url);
+          startMijiaPoll();
+        }
+      }
+    }
+
+    const mijiaStatusText = computed(() => {
+      const s = mijia.session.status;
+      if (s === 'waiting') return '等待扫码 / 在米家 App 中确认登录';
+      if (s === 'success') return '登录成功';
+      if (s === 'expired') return '二维码已过期，请重新登录';
+      if (s === 'failed') return `登录失败: ${mijia.session.message || ''}`;
+      return '未发起扫码';
+    });
+
+    const selectedDevice = computed(() =>
+      addAc.devices.find((d) => d.did === addAc.selectedDid) || null,
+    );
+
+    function closeEntityEdit() {
+      entityEdit.show = false;
+      entityEdit.saving = false;
+      entityEdit.error = '';
+      entityEdit.original = null;
+      entityEdit.form = {};
+      entityEdit.fields = [];
+    }
+
+    function zoneAreaOptions() {
+      return configZones.value.map((z) => ({ value: z.area_code, label: `${z.area_name} (${z.area_code})` }));
+    }
+
+    function openZoneEdit(zone) {
+      const isEdit = !!zone;
+      entityEdit.kind = 'zone';
+      entityEdit.mode = isEdit ? 'edit' : 'create';
+      entityEdit.title = isEdit ? `编辑区域: ${zone.area_name}` : '新增区域';
+      entityEdit.original = isEdit ? { ...zone } : null;
+      entityEdit.error = '';
+      entityEdit.fields = [
+        { key: 'area_code', label: '区域代码', type: 'text', readonly: isEdit, placeholder: '例如 EAST' },
+        { key: 'area_name', label: '区域名称', type: 'text', placeholder: '例如 东区' },
+        { key: 'default_hvac_mode', label: '默认模式', type: 'select', options: [
+          { value: 'cool', label: 'cool 制冷' },
+          { value: 'heat', label: 'heat 制热' },
+          { value: 'auto', label: 'auto 自动' },
+          { value: 'dry', label: 'dry 除湿' },
+          { value: 'fan_only', label: 'fan_only 送风' },
+        ]},
+        { key: 'default_temperature', label: '默认温度 (℃)', type: 'number', step: '0.5' },
+        { key: 'default_fan_mode', label: '默认风速', type: 'select', options: [
+          { value: 'auto', label: 'auto 自动' },
+          { value: 'low', label: 'low 低' },
+          { value: 'medium', label: 'medium 中' },
+          { value: 'high', label: 'high 高' },
+        ]},
+        { key: 'default_swing_mode', label: '默认摆风', type: 'select', options: [
+          { value: 'off', label: 'off 关闭' },
+          { value: 'on', label: 'on 开启' },
+          { value: 'vertical', label: 'vertical 垂直' },
+          { value: 'horizontal', label: 'horizontal 水平' },
+          { value: 'both', label: 'both 全向' },
+        ]},
+        { key: 'shutdown_delay_seconds', label: '延时关机 (秒)', type: 'number' },
+        { key: 'auto_control_enabled', label: '自动控制', type: 'select', options: [
+          { value: true, label: '启用' }, { value: false, label: '禁用' },
+        ]},
+        { key: 'has_pcs', label: '区域含电脑', type: 'select', options: [
+          { value: true, label: '是' }, { value: false, label: '否' },
+        ]},
+      ];
+      entityEdit.form = isEdit ? { ...zone } : {
+        area_code: '', area_name: '',
+        default_hvac_mode: 'cool', default_temperature: 26,
+        default_fan_mode: 'auto', default_swing_mode: 'off',
+        shutdown_delay_seconds: 600, auto_control_enabled: true, has_pcs: true,
+      };
+      entityEdit.show = true;
+    }
+
+    function openPcEdit(pc) {
+      const isEdit = !!pc;
+      entityEdit.kind = 'pc';
+      entityEdit.mode = isEdit ? 'edit' : 'create';
+      entityEdit.title = isEdit ? `编辑电脑: ${pc.pc_id}` : '新增电脑';
+      entityEdit.original = isEdit ? { ...pc } : null;
+      entityEdit.error = '';
+      entityEdit.fields = [
+        { key: 'pc_id', label: 'PC ID', type: 'text', readonly: isEdit, placeholder: '例如 PC001' },
+        { key: 'hostname', label: '主机名', type: 'text', placeholder: '可与 PC ID 相同' },
+        { key: 'seat_no', label: '机位号', type: 'text', placeholder: '例如 A01' },
+        { key: 'area_code', label: '所属区域', type: 'select', options: zoneAreaOptions() },
+        { key: 'ip', label: 'IP 地址', type: 'text', placeholder: '例如 192.168.10.101' },
+        { key: 'enabled', label: '启用', type: 'select', options: [
+          { value: true, label: '是' }, { value: false, label: '否' },
+        ]},
+      ];
+      entityEdit.form = isEdit ? { ...pc } : {
+        pc_id: '', hostname: '', seat_no: '',
+        area_code: configZones.value[0]?.area_code || '',
+        ip: '', enabled: true,
+      };
+      entityEdit.show = true;
+    }
+
+    function openAcEdit(ac) {
+      const isEdit = !!ac;
+      entityEdit.kind = 'ac';
+      entityEdit.mode = isEdit ? 'edit' : 'create';
+      entityEdit.title = isEdit ? `编辑空调: ${ac.name}` : '手动新增空调';
+      entityEdit.original = isEdit ? { ...ac } : null;
+      entityEdit.error = '';
+      entityEdit.fields = [
+        { key: 'ac_id', label: '空调 ID', type: 'text', readonly: isEdit, placeholder: '例如 AC_01' },
+        { key: 'name', label: '显示名称', type: 'text' },
+        { key: 'area_code', label: '所属区域', type: 'select', options: zoneAreaOptions() },
+        { key: 'enabled', label: '启用', type: 'select', options: [
+          { value: true, label: '是' }, { value: false, label: '否' },
+        ]},
+        { key: 'did', label: '米家 DID', type: 'text', readonly: isEdit, placeholder: '从米家 App 设备详情获取' },
+        { key: 'model', label: '设备型号', type: 'text', readonly: isEdit, placeholder: '例如 lumi.acpartner.mcn02' },
+      ];
+      entityEdit.form = isEdit ? {
+        ac_id: ac.ac_id,
+        name: ac.name,
+        area_code: ac.area_code,
+        enabled: !!ac.enabled,
+        did: ac.controller?.did || '',
+        model: ac.controller?.model || '',
+      } : {
+        ac_id: '', name: '',
+        area_code: configZones.value[0]?.area_code || '',
+        enabled: true, did: '', model: '',
+      };
+      entityEdit.show = true;
+    }
+
+    async function submitEntityEdit() {
+      entityEdit.error = '';
+      entityEdit.saving = true;
+      try {
+        if (entityEdit.kind === 'zone') {
+          await submitZone();
+        } else if (entityEdit.kind === 'pc') {
+          await submitPc();
+        } else if (entityEdit.kind === 'ac') {
+          await submitAcEdit();
+        }
+      } catch (e) {
+        entityEdit.error = String(e?.message || e);
+      } finally {
+        entityEdit.saving = false;
+      }
+    }
+
+    async function submitZone() {
+      const f = entityEdit.form;
+      const payload = {
+        area_name: f.area_name,
+        default_hvac_mode: f.default_hvac_mode,
+        default_temperature: Number(f.default_temperature),
+        default_fan_mode: f.default_fan_mode,
+        default_swing_mode: f.default_swing_mode,
+        shutdown_delay_seconds: Number(f.shutdown_delay_seconds),
+        auto_control_enabled: !!f.auto_control_enabled,
+        has_pcs: !!f.has_pcs,
+      };
+      let response;
+      if (entityEdit.mode === 'create') {
+        response = await apiFetch('/api/zones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ area_code: f.area_code, ...payload }),
+        });
+      } else {
+        response = await apiFetch(`/api/zones/${encodeURIComponent(f.area_code)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      if (!response.ok) throw new Error(await response.text());
+      await loadConfig();
+      closeEntityEdit();
+    }
+
+    async function submitPc() {
+      const f = entityEdit.form;
+      const payload = {
+        hostname: f.hostname || f.pc_id,
+        seat_no: f.seat_no || '',
+        area_code: f.area_code,
+        ip: f.ip || '',
+        enabled: !!f.enabled,
+      };
+      let response;
+      if (entityEdit.mode === 'create') {
+        response = await apiFetch('/api/pcs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pc_id: f.pc_id, ...payload }),
+        });
+      } else {
+        response = await apiFetch(`/api/pcs/${encodeURIComponent(f.pc_id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      if (!response.ok) throw new Error(await response.text());
+      await loadConfig();
+      closeEntityEdit();
+    }
+
+    async function submitAcEdit() {
+      const f = entityEdit.form;
+      const orig = entityEdit.original;
+      const isCreate = entityEdit.mode === 'create';
+      const controller = {
+        ...(orig?.controller || {}),
+        type: orig?.controller?.type || 'mijia_cloud',
+        did: f.did,
+        model: f.model,
+      };
+      // 手动新增时没有 mapping —— 用户可在添加后通过编辑 acs.yaml 调整，
+      // 或先用"从米家添加"获得自动 mapping
+      if (isCreate && !controller.mapping) controller.mapping = {};
+      const payload = {
+        name: f.name || f.ac_id,
+        area_code: f.area_code,
+        enabled: !!f.enabled,
+        controller,
+      };
+      let response;
+      if (isCreate) {
+        response = await apiFetch('/api/acs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ac_id: f.ac_id, ...payload }),
+        });
+      } else {
+        response = await apiFetch(`/api/acs/${encodeURIComponent(f.ac_id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      if (!response.ok) throw new Error(await response.text());
+      await loadConfig();
+      closeEntityEdit();
+    }
+
+    async function deleteZone(zone) {
+      if (!confirm(`确认删除区域 "${zone.area_name}" (${zone.area_code})？\n该区域下不能存在电脑或空调，否则会删除失败。`)) return;
+      const response = await apiFetch(`/api/zones/${encodeURIComponent(zone.area_code)}`, { method: 'DELETE' });
+      if (!response.ok) {
+        alert('删除失败: ' + await response.text());
+        return;
+      }
+      await loadConfig();
+    }
+
+    async function deletePc(pc) {
+      if (!confirm(`确认删除电脑 "${pc.pc_id}" ?`)) return;
+      const response = await apiFetch(`/api/pcs/${encodeURIComponent(pc.pc_id)}`, { method: 'DELETE' });
+      if (!response.ok) {
+        alert('删除失败: ' + await response.text());
+        return;
+      }
+      await loadConfig();
+    }
+
+    async function deleteAc(ac) {
+      if (!confirm(`确认删除空调 "${ac.name}" (${ac.ac_id})？此操作不会影响米家账号绑定。`)) return;
+      const response = await apiFetch(`/api/acs/${encodeURIComponent(ac.ac_id)}`, { method: 'DELETE' });
+      if (!response.ok) {
+        alert('删除失败: ' + await response.text());
+        return;
+      }
+      await loadConfig();
+    }
+
+    function closeAddAcDialog() {
+      addAc.show = false;
+      addAc.step = 'list';
+      addAc.selectedDid = '';
+      addAc.mapping = {};
+      addAc.warnings = [];
+      addAc.form = { ac_id: '', name: '', area_code: '', enabled: true };
+    }
+
+    async function openAddAcDialog() {
+      if (!mijia.status.logged_in) {
+        await loadMijiaStatus();
+      }
+      addAc.show = true;
+      addAc.step = 'list';
+      addAc.loading = true;
+      addAc.devices = [];
+      addAc.selectedDid = '';
+      try {
+        const response = await apiFetch('/api/mijia/devices');
+        if (!response.ok) {
+          const text = await response.text();
+          alert('获取米家设备列表失败: ' + text);
+          addAc.show = false;
+          return;
+        }
+        addAc.devices = await response.json();
+      } finally {
+        addAc.loading = false;
+      }
+    }
+
+    async function prepareAcConfig() {
+      const dev = selectedDevice.value;
+      if (!dev) return;
+      addAc.loading = true;
+      try {
+        const url = `/api/mijia/spec_suggestion?spec_type=${encodeURIComponent(dev.spec_type)}&model=${encodeURIComponent(dev.model)}`;
+        const response = await apiFetch(url);
+        if (!response.ok) {
+          const text = await response.text();
+          alert('获取设备 spec 失败: ' + text);
+          return;
+        }
+        const data = await response.json();
+        addAc.mapping = data.mapping || {};
+        addAc.warnings = data.warnings || [];
+      } finally {
+        addAc.loading = false;
+      }
+      const usedIds = new Set(configACs.value.map((a) => a.ac_id));
+      let suggestId = `AC_${dev.did.slice(-4)}`;
+      let n = 1;
+      while (usedIds.has(suggestId)) suggestId = `AC_${dev.did.slice(-4)}_${++n}`;
+      addAc.form.ac_id = suggestId;
+      addAc.form.name = dev.name || suggestId;
+      addAc.form.area_code = configZones.value[0]?.area_code || '';
+      addAc.form.enabled = true;
+      addAc.step = 'configure';
+    }
+
+    async function saveNewAc() {
+      const dev = selectedDevice.value;
+      if (!dev) return;
+      addAc.saving = true;
+      try {
+        const payload = {
+          ac_id: addAc.form.ac_id,
+          area_code: addAc.form.area_code,
+          name: addAc.form.name || addAc.form.ac_id,
+          enabled: !!addAc.form.enabled,
+          controller: {
+            type: 'mijia_cloud',
+            did: dev.did,
+            model: dev.model,
+            mapping: addAc.mapping,
+          },
+        };
+        const response = await apiFetch('/api/acs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) {
+          const text = await response.text();
+          alert('添加失败: ' + text);
+          return;
+        }
+        await loadConfig();
+        closeAddAcDialog();
+      } finally {
+        addAc.saving = false;
+      }
+    }
+
+    const mijiaStatusClass = computed(() => {
+      const s = mijia.session.status;
+      if (s === 'success') return 'success';
+      if (s === 'failed' || s === 'expired') return 'error';
+      return '';
+    });
+
+    onMounted(async () => {
+      await Promise.all([refreshState(), loadConfig()]);
+      connect();
+      timer = setInterval(tickTimers, 1000);
+    });
+
+    onUnmounted(() => {
+      if (ws) ws.close();
+      if (timer) clearInterval(timer);
+      stopMijiaPoll();
+    });
+
+    return {
+      tab,
+      connected,
+      summary,
+      zones,
+      pcs,
+      acs,
+      logs,
+      configZones,
+      configACs,
+      configPCs,
+      acRows,
+      pcRows,
+      mijia,
+      qrBox,
+      mijiaStatusText,
+      mijiaStatusClass,
+      addAc,
+      selectedDevice,
+      sections,
+      entityEdit,
+      formatTimer,
+      loadConfig,
+      runningAcCount,
+      toggleAutoControl,
+      toggleManualOverride,
+      toggleAcPower,
+      zoneTotalPcs,
+      zoneSettings,
+      applyZoneSetting,
+      loadMijiaStatus,
+      startMijiaLogin,
+      logoutMijia,
+      onSettingsTab,
+      openAddAcDialog,
+      closeAddAcDialog,
+      prepareAcConfig,
+      saveNewAc,
+      openZoneEdit,
+      openPcEdit,
+      openAcEdit,
+      closeEntityEdit,
+      submitEntityEdit,
+      deleteZone,
+      deletePc,
+      deleteAc,
+      JSON,
+    };
+  },
+}).mount('#app');
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+areas:
+- area_code: EAST
+  area_name: 东区
+  shutdown_delay_seconds: 600
+  default_temperature: 26.0
+  default_hvac_mode: cool
+  default_fan_mode: auto
+  default_swing_mode: 'off'
+  auto_control_enabled: true
+  has_pcs: true
+- area_code: VIP1
+  area_name: VIP1包间
+  shutdown_delay_seconds: 300
+  default_temperature: 25
+  default_hvac_mode: cool
+  default_fan_mode: auto
+  default_swing_mode: 'off'
+  auto_control_enabled: true
+  has_pcs: true

@@ -1,0 +1,37 @@
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Build artifacts
+system/server/build/
+system/server/dist/
+system/installer/output/
+
+# Runtime data
+system/server/data/
+system/server/logs/
+
+# Output
+output/
+
+# Package installers
+package/
+
+# Claude
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*

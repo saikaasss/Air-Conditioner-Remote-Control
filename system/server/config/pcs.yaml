@@ -1,0 +1,46 @@
+# 电脑清单
+# ----------------------------------------------------------------------
+# ip 字段是必需的：prober 按 ip 探测在线状态。
+# 请在路由器给每台 PC 做 MAC 绑定静态 IP，再把实际 IP 填到这里。
+# 同一 IP 只能出现一次。
+# ----------------------------------------------------------------------
+pcs:
+  # 东区 4台
+  - pc_id: PC001
+    hostname: PC001
+    seat_no: A01
+    area_code: EAST
+    ip: 192.168.1.101
+    enabled: true
+  - pc_id: PC002
+    hostname: PC002
+    seat_no: A02
+    area_code: EAST
+    ip: 192.168.1.102
+    enabled: true
+  - pc_id: PC003
+    hostname: PC003
+    seat_no: A03
+    area_code: EAST
+    ip: 192.168.1.103
+    enabled: true
+  - pc_id: PC004
+    hostname: PC004
+    seat_no: A04
+    area_code: EAST
+    ip: 192.168.1.104
+    enabled: true
+
+  # VIP1 2台
+  - pc_id: PC005
+    hostname: PC005
+    seat_no: V1-01
+    area_code: VIP1
+    ip: 192.168.1.139
+    enabled: true
+  - pc_id: PC006
+    hostname: PC006
+    seat_no: V1-02
+    area_code: VIP1
+    ip: 192.168.1.140
+    enabled: true
